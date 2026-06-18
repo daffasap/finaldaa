@@ -1,0 +1,281 @@
+import heapq
+import time
+
+# ==========================
+# SMART CAMPUS ROUTE FINDER
+# ==========================
+
+graph = {
+    "A": [("B", 300), ("C", 250)],
+    "B": [("A", 300), ("D", 400)],
+    "C": [("A", 250), ("D", 350), ("E", 200)],
+    "D": [("B", 400), ("C", 350), ("F", 250)],
+    "E": [("C", 200), ("G", 300)],
+    "F": [("D", 250), ("H", 200)],
+    "G": [("E", 300), ("H", 150)],
+    "H": [("F", 200), ("G", 150)]
+}
+
+building_names = {
+    "A": "Bundaran ITS",
+    "B": "Rektorat",
+    "C": "Perpustakaan",
+    "D": "Informatika",
+    "E": "Sistem Informasi",
+    "F": "Teknik Elektro",
+    "G": "Student Center",
+    "H": "Masjid Manarul Ilmi"
+}
+
+
+# ==========================
+# DIJKSTRA
+# ==========================
+
+def dijkstra(graph, start, end):
+    distances = {node: float("inf") for node in graph}
+    previous = {}
+
+    distances[start] = 0
+    pq = [(0, start)]
+
+    while pq:
+        current_distance, current_node = heapq.heappop(pq)
+
+        if current_distance > distances[current_node]:
+            continue
+
+        for neighbor, weight in graph[current_node]:
+            distance = current_distance + weight
+
+            if distance < distances[neighbor]:
+                distances[neighbor] = distance
+                previous[neighbor] = current_node
+                heapq.heappush(pq, (distance, neighbor))
+
+    path = []
+    current = end
+
+    while current != start:
+        path.append(current)
+
+        if current not in previous:
+            return float("inf"), []
+
+        current = previous[current]
+
+    path.append(start)
+    path.reverse()
+
+    return distances[end], path
+
+
+# ==========================
+# FLOYD WARSHALL
+# ==========================
+
+def floyd_warshall(graph):
+    nodes = list(graph.keys())
+
+    dist = {
+        i: {j: float("inf") for j in nodes}
+        for i in nodes
+    }
+
+    next_node = {
+        i: {j: None for j in nodes}
+        for i in nodes
+    }
+
+    for node in nodes:
+        dist[node][node] = 0
+
+    for u in graph:
+        for v, w in graph[u]:
+            dist[u][v] = w
+            next_node[u][v] = v
+
+    for k in nodes:
+        for i in nodes:
+            for j in nodes:
+
+                if dist[i][j] > dist[i][k] + dist[k][j]:
+                    dist[i][j] = dist[i][k] + dist[k][j]
+                    next_node[i][j] = next_node[i][k]
+
+    return dist, next_node
+
+
+def reconstruct_path(next_node, start, end):
+
+    if next_node[start][end] is None:
+        return []
+
+    path = [start]
+
+    while start != end:
+        start = next_node[start][end]
+        path.append(start)
+
+    return path
+
+
+# ==========================
+# DISPLAY GRAPH
+# ==========================
+
+def display_graph():
+    print("\n=== CAMPUS GRAPH ===")
+
+    for node in graph:
+        print(f"\n{node} ({building_names[node]})")
+
+        for neighbor, weight in graph[node]:
+            print(
+                f"  -> {neighbor} ({building_names[neighbor]}) "
+                f"[{weight} m]"
+            )
+
+
+# ==========================
+# COMPARE ALGORITHMS
+# ==========================
+
+def compare_algorithms(start, end):
+
+    print("\n===== COMPARISON =====")
+
+    # Dijkstra
+    dijkstra_start = time.perf_counter()
+
+    distance_d, path_d = dijkstra(
+        graph,
+        start,
+        end
+    )
+
+    dijkstra_end = time.perf_counter()
+
+    # Floyd Warshall
+    fw_start = time.perf_counter()
+
+    dist_fw, next_fw = floyd_warshall(graph)
+
+    path_fw = reconstruct_path(
+        next_fw,
+        start,
+        end
+    )
+
+    fw_end = time.perf_counter()
+
+    print("\nDIJKSTRA")
+    print("Path :", " -> ".join(path_d))
+    print("Distance :", distance_d, "m")
+    print(
+        "Execution Time :",
+        dijkstra_end - dijkstra_start,
+        "seconds"
+    )
+
+    print("\nFLOYD-WARSHALL")
+    print("Path :", " -> ".join(path_fw))
+    print(
+        "Distance :",
+        dist_fw[start][end],
+        "m"
+    )
+    print(
+        "Execution Time :",
+        fw_end - fw_start,
+        "seconds"
+    )
+
+
+# ==========================
+# MAIN MENU
+# ==========================
+
+while True:
+
+    print("\n==============================")
+    print(" SMART CAMPUS ROUTE FINDER ")
+    print("==============================")
+    print("1. Display Campus Graph")
+    print("2. Find Route using Dijkstra")
+    print("3. Find Route using Floyd-Warshall")
+    print("4. Compare Algorithms")
+    print("5. Exit")
+
+    choice = input("\nChoose menu: ")
+
+    if choice == "1":
+        display_graph()
+
+    elif choice == "2":
+
+        start = input("Source Node (A-H): ").upper()
+        end = input("Destination Node (A-H): ").upper()
+
+        start_time = time.perf_counter()
+
+        distance, path = dijkstra(
+            graph,
+            start,
+            end
+        )
+
+        end_time = time.perf_counter()
+
+        print("\n=== DIJKSTRA RESULT ===")
+        print("Path :", " -> ".join(path))
+        print("Distance :", distance, "m")
+        print(
+            "Execution Time :",
+            end_time - start_time,
+            "seconds"
+        )
+
+    elif choice == "3":
+
+        start = input("Source Node (A-H): ").upper()
+        end = input("Destination Node (A-H): ").upper()
+
+        start_time = time.perf_counter()
+
+        dist, next_node = floyd_warshall(graph)
+
+        path = reconstruct_path(
+            next_node,
+            start,
+            end
+        )
+
+        end_time = time.perf_counter()
+
+        print("\n=== FLOYD-WARSHALL RESULT ===")
+        print("Path :", " -> ".join(path))
+        print(
+            "Distance :",
+            dist[start][end],
+            "m"
+        )
+        print(
+            "Execution Time :",
+            end_time - start_time,
+            "seconds"
+        )
+
+    elif choice == "4":
+
+        start = input("Source Node (A-H): ").upper()
+        end = input("Destination Node (A-H): ").upper()
+
+        compare_algorithms(start, end)
+
+    elif choice == "5":
+        print("\nProgram Finished.")
+        break
+
+    else:
+        print("\nInvalid Menu.")
